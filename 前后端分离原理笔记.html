@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>前后端分离原理笔记</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f6f8;
+    color: #1f2329;
+    line-height: 1.75;
+    padding: 36px 18px 60px;
+  }
+  .container { max-width: 920px; margin: 0 auto; }
+
+  header {
+    background: linear-gradient(135deg, #3370ff 0%, #5b8cff 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 30px 34px;
+    margin-bottom: 22px;
+  }
+  header h1 { font-size: 26px; font-weight: 600; letter-spacing: .5px; }
+  header p  { margin-top: 8px; font-size: 14px; opacity: .92; }
+
+  .core {
+    background: #fff8e6;
+    border: 1px solid #ffe0a3;
+    border-left: 5px solid #ff9f1c;
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin-bottom: 26px;
+    font-size: 15px;
+  }
+  .core b { color: #d97706; }
+
+  section {
+    background: #fff;
+    border: 1px solid #e8eaed;
+    border-radius: 14px;
+    padding: 26px 30px;
+    margin-bottom: 22px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.03);
+  }
+  section h2 {
+    font-size: 19px;
+    font-weight: 600;
+    color: #1f2329;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 2px solid #3370ff;
+    display: inline-block;
+  }
+  section h3 { font-size: 15px; font-weight: 600; margin: 20px 0 10px; color: #2b5fd9; }
+  p { font-size: 14px; margin: 10px 0; color: #374151; }
+  .lead { font-size: 15px; color: #4b5563; background: #f7f9ff; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; }
+
+  .diagram { width: 100%; height: auto; display: block; margin: 14px 0 6px; }
+
+  ul, ol { margin: 10px 0 10px 22px; font-size: 14px; color: #374151; }
+  li { margin: 7px 0; }
+  .tag {
+    display: inline-block; font-size: 12px; font-weight: 600; color: #fff;
+    background: #3370ff; border-radius: 5px; padding: 1px 8px; margin-right: 6px;
+  }
+  .tag.teal { background: #0d9488; }
+  .tag.purple { background: #7c3aed; }
+  .tag.amber { background: #d97706; }
+
+  .code {
+    background: #1e2233;
+    color: #e6e8f0;
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin: 12px 0;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 13px;
+    line-height: 1.85;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .code .cap {
+    display: block; color: #9aa4c0; font-size: 12px;
+    margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed #3a425e;
+    font-family: inherit;
+  }
+  .cm { color: #7f8aa8; }
+  .kw { color: #7cb0ff; }
+  .fn { color: #c4a3ff; }
+  .st { color: #8ce0a0; }
+  .hl { color: #ffcb6b; }
+
+  .flowline {
+    background: #eef4ff; border: 1px solid #cfe0ff; border-radius: 10px;
+    padding: 16px 20px; margin: 12px 0; text-align: center; font-size: 14px; color: #1e40af;
+  }
+  .flowline .arrow { color: #3370ff; font-weight: 600; margin: 0 8px; }
+
+  table.prin { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+  table.prin th, table.prin td { border: 1px solid #e5e6eb; padding: 10px 14px; text-align: left; vertical-align: top; }
+  table.prin th { background: #f2f5ff; color: #1e40af; font-weight: 600; width: 26%; }
+  table.prin td { color: #374151; }
+
+  .summary {
+    background: #e8f7f0; border: 1px solid #b6e6cf; border-left: 5px solid #16a34a;
+    border-radius: 12px; padding: 18px 22px; font-size: 15px; color: #14532d;
+  }
+  .summary b { color: #0f7a3d; }
+  footer { text-align: center; color: #9ca3af; font-size: 12px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>前后端分离 · 原理笔记</h1>
+    <p>从"一个 Java 程序包办全部"到"两个程序各司其职" —— 用三张图 + 伪代码讲清数据流</p>
+  </header>
+
+  <div class="core">
+    <b>核心一句话：</b>现在的程序"既做菜又端盘子"——一边算数据，一边亲手拼网页。前后端分离把它拆成两家店：<b>后端只做菜（给数据）</b>，<b>前端只装修和端盘子（显示界面）</b>，两者靠一张标准菜单（API）沟通。
+  </div>
+
+  <!-- 第一部分：架构对比 -->
+  <section>
+    <h2>一、分离到底分离了什么</h2>
+    <p class="lead">唯一的本质变化：<b>把"生成网页"这件事从 Java 手里移交给前端</b>。后端退化成纯数据供应商，前端退化成纯界面渲染器。</p>
+
+    <svg class="diagram" viewBox="0 0 680 275" xmlns="http://www.w3.org/2000/svg" role="img">
+      <title>单体与前后端分离架构对比</title>
+      <defs>
+        <marker id="ah1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <text x="40" y="26" font-size="14" font-weight="600" fill="#1f2329">现在：一个 Java 程序包办全部</text>
+      <g>
+        <rect x="40" y="44" width="100" height="56" rx="8" fill="#e8f0ff" stroke="#3370ff" stroke-width="1"/>
+        <text x="90" y="66" font-size="14" font-weight="600" fill="#1a4dbf" text-anchor="middle">浏览器</text>
+        <text x="90" y="84" font-size="12" fill="#3b6fd4" text-anchor="middle">看界面</text>
+      </g>
+      <line x1="142" y1="72" x2="176" y2="72" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah1)"/>
+      <g>
+        <rect x="180" y="44" width="300" height="56" rx="8" fill="#e0f7f4" stroke="#14b8a6" stroke-width="1"/>
+        <text x="330" y="66" font-size="14" font-weight="600" fill="#0d7a6e" text-anchor="middle">Java 程序（一个）</text>
+        <text x="330" y="84" font-size="12" fill="#128474" text-anchor="middle">登录 + 查询 + 拼 HTML 网页</text>
+      </g>
+      <line x1="482" y1="72" x2="516" y2="72" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah1)"/>
+      <g>
+        <rect x="520" y="44" width="120" height="56" rx="8" fill="#f2f3f5" stroke="#9ca3af" stroke-width="1"/>
+        <text x="580" y="66" font-size="14" font-weight="600" fill="#374151" text-anchor="middle">MySQL</text>
+        <text x="580" y="84" font-size="12" fill="#6b7280" text-anchor="middle">存数据</text>
+      </g>
+
+      <text x="40" y="148" font-size="14" font-weight="600" fill="#1f2329">分离后：两个程序各司其职</text>
+      <g>
+        <rect x="40" y="166" width="100" height="56" rx="8" fill="#e8f0ff" stroke="#3370ff" stroke-width="1"/>
+        <text x="90" y="188" font-size="14" font-weight="600" fill="#1a4dbf" text-anchor="middle">浏览器</text>
+        <text x="90" y="206" font-size="12" fill="#3b6fd4" text-anchor="middle">看界面</text>
+      </g>
+      <line x1="142" y1="194" x2="176" y2="194" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah1)"/>
+      <g>
+        <rect x="180" y="166" width="140" height="56" rx="8" fill="#e8f0ff" stroke="#3370ff" stroke-width="1"/>
+        <text x="250" y="188" font-size="14" font-weight="600" fill="#1a4dbf" text-anchor="middle">前端项目</text>
+        <text x="250" y="206" font-size="12" fill="#3b6fd4" text-anchor="middle">界面 + 交互</text>
+      </g>
+      <line x1="322" y1="194" x2="356" y2="194" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah1)"/>
+      <text x="339" y="184" font-size="11" fill="#6b7280" text-anchor="middle">API</text>
+      <g>
+        <rect x="360" y="166" width="140" height="56" rx="8" fill="#e0f7f4" stroke="#14b8a6" stroke-width="1"/>
+        <text x="430" y="188" font-size="14" font-weight="600" fill="#0d7a6e" text-anchor="middle">Java 后端</text>
+        <text x="430" y="206" font-size="12" fill="#128474" text-anchor="middle">只给数据</text>
+      </g>
+      <line x1="502" y1="194" x2="536" y2="194" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah1)"/>
+      <g>
+        <rect x="540" y="166" width="100" height="56" rx="8" fill="#f2f3f5" stroke="#9ca3af" stroke-width="1"/>
+        <text x="590" y="188" font-size="14" font-weight="600" fill="#374151" text-anchor="middle">MySQL</text>
+        <text x="590" y="206" font-size="12" fill="#6b7280" text-anchor="middle">存数据</text>
+      </g>
+      <text x="40" y="252" font-size="12" fill="#6b7280">关键：网页不再由 Java 拼出，前端独立运行；Java 只输出数据。</text>
+    </svg>
+
+    <h3>分离带来的三个直接结果</h3>
+    <ol>
+      <li><span class="tag">后端</span>Java <b>不再返回 HTML</b>，只返回纯数据（JSON）——原来拼 <code>&lt;table&gt;</code> 的代码全部消失。</li>
+      <li><span class="tag teal">前端</span>变成独立程序，由 HTML/CSS/JS + Vue/React 写成，能<b>单独启动在一个端口</b>（如 5173）。</li>
+      <li><span class="tag purple">契约</span>两边靠<b>接口约定（API）</b>协作：后端承诺返回哪些字段，前端按约定取用。这就是"解耦"。</li>
+    </ol>
+  </section>
+
+  <!-- 第二部分：查询数据流 -->
+  <section>
+    <h2>二、一次查询的数据流</h2>
+    <p class="lead">注意数据以什么形态在流动：数据库里的"行"，被翻译成 <b>JSON</b>，再被前端还原成"表格"。</p>
+
+    <svg class="diagram" viewBox="0 0 680 300" xmlns="http://www.w3.org/2000/svg" role="img">
+      <title>前后端分离查询请求往返流程</title>
+      <defs>
+        <marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <text x="40" y="28" font-size="12" fill="#6b7280">① 用户点"查询"（前端在 5173 端口）</text>
+      <g>
+        <rect x="40" y="40" width="200" height="56" rx="8" fill="#e8f0ff" stroke="#3370ff" stroke-width="1"/>
+        <text x="140" y="62" font-size="14" font-weight="600" fill="#1a4dbf" text-anchor="middle">前端页面</text>
+        <text x="140" y="80" font-size="12" fill="#3b6fd4" text-anchor="middle">收集筛选条件</text>
+      </g>
+      <line x1="242" y1="68" x2="356" y2="68" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah2)"/>
+      <text x="299" y="58" font-size="12" fill="#6b7280" text-anchor="middle">HTTP 请求</text>
+      <g>
+        <rect x="360" y="40" width="200" height="56" rx="8" fill="#e0f7f4" stroke="#14b8a6" stroke-width="1"/>
+        <text x="460" y="62" font-size="14" font-weight="600" fill="#0d7a6e" text-anchor="middle">Java 后端接口</text>
+        <text x="460" y="80" font-size="12" fill="#128474" text-anchor="middle">查库 + 转成 JSON</text>
+      </g>
+      <line x1="562" y1="68" x2="618" y2="68" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah2)"/>
+      <g>
+        <rect x="620" y="40" width="20" height="56" rx="4" fill="#f2f3f5" stroke="#9ca3af" stroke-width="1"/>
+      </g>
+      <text x="630" y="114" font-size="12" fill="#6b7280" text-anchor="middle">库</text>
+      <path d="M460 98 L460 148" fill="none" stroke="#14b8a6" stroke-width="1.5" marker-end="url(#ah2)"/>
+      <text x="470" y="126" font-size="12" fill="#6b7280">SQL 查询</text>
+
+      <text x="40" y="176" font-size="12" fill="#6b7280">② 后端把查到的行转成 JSON（数据的通用格式）</text>
+      <g>
+        <rect x="40" y="188" width="600" height="62" rx="8" fill="#f3edff" stroke="#8b5cf6" stroke-width="1"/>
+        <text x="56" y="210" font-size="12" fill="#6d28d9">返回内容示例：</text>
+        <text x="56" y="232" font-size="13" fill="#5b21b6">{ "tent": "帐篷1/AI", "temp": 11.2, "humidity": 64 }</text>
+      </g>
+      <text x="40" y="278" font-size="12" fill="#6b7280">③ 前端收到 JSON，用 JavaScript 渲染成表格 —— 浏览器里看到的界面由此生成</text>
+    </svg>
+
+    <h3>关键概念：JSON 是前后端的"普通话"</h3>
+    <p>Java 把数据库查出的行翻译成 <b>JSON（一种轻量级数据交换格式）</b>字符串发出去，前端 JavaScript 再把 JSON 解析回对象显示。两边不必关心对方用什么语言——只要都懂 JSON 就能协作。这就是为什么分离后"后端换语言、前端换框架"依然能配合。</p>
+
+    <div class="flowline">
+      数据库的行 <span class="arrow">→</span> Java 转成 JSON <span class="arrow">→</span> HTTP 传输 <span class="arrow">→</span> JS 解析 JSON <span class="arrow">→</span> 渲染成表格
+    </div>
+  </section>
+
+  <!-- 第三部分：认证变化 -->
+  <section>
+    <h2>三、登录认证的变化</h2>
+    <p class="lead">单体项目的"小票（Cookie）"由服务器记着 Session 表；分离后前后端常不在同一来源，服务器"记小票"失效，改用 <b>Token（令牌）</b>。</p>
+
+    <svg class="diagram" viewBox="0 0 680 260" xmlns="http://www.w3.org/2000/svg" role="img">
+      <title>登录认证从 Cookie Session 到 Token 令牌的原理变化</title>
+      <defs>
+        <marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <text x="40" y="28" font-size="14" font-weight="600" fill="#1f2329">单体：Cookie + Session（服务器记小票）</text>
+      <g>
+        <rect x="40" y="40" width="130" height="50" rx="8" fill="#e8f0ff" stroke="#3370ff" stroke-width="1"/>
+        <text x="105" y="58" font-size="14" font-weight="600" fill="#1a4dbf" text-anchor="middle">浏览器</text>
+        <text x="105" y="76" font-size="12" fill="#3b6fd4" text-anchor="middle">存 Cookie</text>
+      </g>
+      <line x1="172" y1="65" x2="246" y2="65" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah3)"/>
+      <g>
+        <rect x="250" y="40" width="200" height="50" rx="8" fill="#e0f7f4" stroke="#14b8a6" stroke-width="1"/>
+        <text x="350" y="58" font-size="14" font-weight="600" fill="#0d7a6e" text-anchor="middle">服务器 Session 表</text>
+        <text x="350" y="76" font-size="12" fill="#128474" text-anchor="middle">谁登录了，服务器记着</text>
+      </g>
+      <text x="466" y="68" font-size="12" fill="#d97706">前后端不同源时失效</text>
+      <path d="M40 112 L640 112" fill="none" stroke="#e5e6eb" stroke-width="1"/>
+
+      <text x="40" y="140" font-size="14" font-weight="600" fill="#1f2329">分离：Token 令牌（服务器不记状态）</text>
+      <g>
+        <rect x="40" y="152" width="150" height="56" rx="8" fill="#e8f0ff" stroke="#3370ff" stroke-width="1"/>
+        <text x="115" y="172" font-size="14" font-weight="600" fill="#1a4dbf" text-anchor="middle">① 登录</text>
+        <text x="115" y="190" font-size="12" fill="#3b6fd4" text-anchor="middle">账号密码发给后端</text>
+      </g>
+      <line x1="192" y1="180" x2="230" y2="180" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah3)"/>
+      <g>
+        <rect x="234" y="152" width="160" height="56" rx="8" fill="#e0f7f4" stroke="#14b8a6" stroke-width="1"/>
+        <text x="314" y="172" font-size="14" font-weight="600" fill="#0d7a6e" text-anchor="middle">② 后端签发 Token</text>
+        <text x="314" y="190" font-size="12" fill="#128474" text-anchor="middle">加密的身份凭证</text>
+      </g>
+      <line x1="396" y1="180" x2="434" y2="180" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#ah3)"/>
+      <g>
+        <rect x="438" y="152" width="202" height="56" rx="8" fill="#f3edff" stroke="#8b5cf6" stroke-width="1"/>
+        <text x="539" y="172" font-size="14" font-weight="600" fill="#6d28d9" text-anchor="middle">③ 前端存 Token</text>
+        <text x="539" y="190" font-size="12" fill="#7c3aed" text-anchor="middle">每次请求自动带上</text>
+      </g>
+      <text x="40" y="238" font-size="12" fill="#6b7280">核心：Token 自带身份信息，服务器只验证签名真伪，不必保存"谁在线"。</text>
+    </svg>
+  </section>
+
+  <!-- 第四部分：伪代码 -->
+  <section>
+    <h2>四、伪代码精华 · 看懂数据流</h2>
+    <p class="lead">下面是删掉所有语法细节后的"骨架代码"，只保留逻辑主干，用来看清数据是怎样一步步流动的。</p>
+
+    <h3>片段 1 · 单体 vs 分离的本质差别</h3>
+    <div class="code"><span class="cap">差别只有一行：网页是谁拼的</span><span class="cm">【单体】一个 Java 程序既查数据又拼网页</span>
+<span class="fn">handleQuery</span>():
+    行 = <span class="fn">SQL查询</span>(<span class="st">"SELECT * FROM env_record"</span>)
+    html = <span class="st">"&lt;table&gt;"</span>
+    <span class="kw">for</span> 每行 <span class="kw">in</span> 行:
+        html += <span class="st">"&lt;tr&gt;&lt;td&gt;"</span> + 每行.帐篷 + <span class="st">"&lt;/td&gt;...&lt;/tr&gt;"</span>   <span class="hl">← 拼网页在这里</span>
+    html += <span class="st">"&lt;/table&gt;"</span>
+    <span class="kw">return</span> html        <span class="hl">← 返回一整张网页给浏览器</span>
+
+<span class="cm">【分离】后端只给数据，网页交给前端</span>
+<span class="fn">GET /api/records</span>:
+    行 = <span class="fn">SQL查询</span>(<span class="st">"SELECT * FROM env_record"</span>)
+    json = <span class="fn">转成JSON</span>(行)
+    <span class="kw">return</span> json        <span class="hl">← 只返回数据，没有一行 HTML</span></div>
+
+    <h3>片段 2 · 一次查询的完整数据流（前端 + 后端）</h3>
+    <div class="code"><span class="cap">用户点"查询" → 前端发请求 → 后端查库 → JSON 回流 → 前端渲染</span><span class="cm">【前端 5173】</span>
+<span class="fn">onClick查询</span>():
+    tent = <span class="fn">读取表单</span>()                          <span class="cm">① 收集条件</span>
+    res  = <span class="fn">fetch</span>(<span class="st">"/api/records?tent="</span> + tent,
+             { headers: { Authorization: token } })       <span class="cm">② 带令牌发请求</span>
+    data = res.<span class="fn">json</span>()                             <span class="cm">④ JSON 解析成对象数组</span>
+    表格 = data.<span class="fn">map</span>(行 =&gt; <span class="st">"&lt;tr&gt;..."</span>).<span class="fn">join</span>("")
+    页面.<span class="fn">插入</span>(表格)                                <span class="cm">⑤ 浏览器显示表格</span>
+
+<span class="cm">【后端 8088】  —— 中间的 ③</span>
+<span class="fn">GET /api/records</span>(请求):
+    tent  = <span class="fn">请求参数</span>(<span class="st">"tent"</span>)
+    <span class="fn">校验Token</span>(请求头)                              <span class="cm">无效则返回 401</span>
+    行 = <span class="fn">SQL</span>(<span class="st">"... WHERE tent_name = ?"</span>, tent)  <span class="cm">? 占位符防注入</span>
+    <span class="kw">return</span> <span class="fn">JSON</span>(行)                               <span class="cm">数据流回前端</span></div>
+
+    <h3>片段 3 · Token 认证流</h3>
+    <div class="code"><span class="cap">服务器不记状态，凭证自带身份</span><span class="cm">【登录】</span>
+前端: <span class="fn">POST /api/login</span> { 账号, 密码 }
+后端: 验证通过 → <span class="fn">生成Token</span>(用户ID + 过期时间, 用密钥签名)
+      <span class="kw">return</span> Token
+前端: localStorage.<span class="fn">save</span>(Token)                    <span class="cm">存到浏览器本地</span>
+
+<span class="cm">【后续每次请求】</span>
+前端: 请求头带 Authorization: Bearer &lt;Token&gt;
+后端: <span class="fn">解密并验证签名</span> → 确认身份 → 放行
+      <span class="hl">服务器不存"谁在线" —— Token 自带身份</span></div>
+
+    <h3>一句话记住数据流</h3>
+    <div class="flowline">
+      数据库的行 <span class="arrow">→</span> 后端转 JSON <span class="arrow">→</span> HTTP 传输 <span class="arrow">→</span> 前端解析 JSON <span class="arrow">→</span> 渲染成表格
+      <br><span style="font-size:12px;color:#6b7280">存储　　　　　翻译　　　　　通道　　　　　　还原　　　　　显示</span>
+    </div>
+  </section>
+
+  <!-- 第五部分：判断原则 -->
+  <section>
+    <h2>五、"最合适"的判断原则</h2>
+    <p>分离不是绝对的技术优越，而是 <b>解耦收益是否大于复杂度成本</b> 的权衡。三条原则帮你判断：</p>
+
+    <table class="prin">
+      <tr>
+        <th><span class="tag">原则 1</span>看边界</th>
+        <td>分离的实质是"职责边界"移动，不是技术堆叠。判断标准只有一条——<b>后端是否还在一行行拼 HTML</b>。只要还在拼，就是假分离。</td>
+      </tr>
+      <tr>
+        <th><span class="tag purple">原则 2</span>契约先行</th>
+        <td>两边不共享代码，接口约定（字段、格式、报错）就是唯一连接点。<b>先固定契约</b>，前后端才能并行开发、独立替换——这是分离最大收益"解耦"的来源。</td>
+      </tr>
+      <tr>
+        <th><span class="tag teal">原则 3</span>认证无状态</th>
+        <td>前后端一旦不同源（不同端口或域名），Cookie/Session 失效，必须改用 Token。这是分离架构的<b>必然要求</b>，不是可选项。</td>
+      </tr>
+    </table>
+
+    <h3>代价（原理层面必须知道）</h3>
+    <ul>
+      <li>多了一层 HTTP 网络通信，请求链路变长；</li>
+      <li>跨域（CORS，浏览器对不同源请求的限制）需要专门处理；</li>
+      <li>需要两套程序分别启动、分别部署。</li>
+    </ul>
+
+    <h3>什么时候最合适</h3>
+    <p><span class="tag amber">适合</span>界面频繁改动，或同一份数据要供多个端（网页、App、小程序）使用时——解耦收益能兑现。</p>
+    <p><span class="tag">不适合</span>像当前这种"单页面、固定功能、一人维护"的查询工具——单体架构的简洁反而是优势，分离收益兑现不了，成本却要全额承担。</p>
+  </section>
+
+  <div class="summary">
+    <b>总结：</b>前后端分离 = 后端只给数据（JSON）+ 前端只做界面 + API 做契约 + Token 做认证。它用"复杂度"换"解耦"。对当前项目而言，先理解这套原理即可；是否真的拆分，取决于解耦收益能否覆盖多出来的复杂度成本。
+  </div>
+
+  <footer>前后端分离原理笔记 · 整理于 2026-12-11</footer>
+
+</div>
+</body>
+</html>
